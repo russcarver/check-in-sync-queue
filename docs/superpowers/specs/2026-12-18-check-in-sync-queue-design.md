@@ -146,6 +146,9 @@ real HTTP and a real database would be.
   (with `isLate` from the clock), send it, ask `decideSyncAction`, and apply the decision to the queue and session
   store. A `ServerUnreachableError` stops the run and keeps the check-in. It returns a `SyncRunReport`: the requests
   sent with their statuses, why the run ended, and the queue afterwards.
+- Requests are strictly sequential (Russ's requirement). The worker awaits each `sendCheckIn` and finishes applying
+  its decision (queue removal, sign-in flag) before it builds the next request. It never sends requests in parallel or
+  starts the next one while a response is pending.
 - This is the only code that removes check-ins from the queue.
 
 ### UI side (`src/app/ui/`)
@@ -187,7 +190,10 @@ One or more tests per rule, written test-first:
 - `background-sync-worker.spec.ts`: oldest-first order; remove and continue on 201 and 409; retry on 500 and success on
   the third attempt; stop after the third 500 with earlier removals kept; stop on 429; stop on 401 and sign-in
   required; skipped while sign-in is required; stop when responses run out; empty queue sends nothing; each request
-  carries the check-in ID as its idempotency key and the right `isLate`.
+  carries the check-in ID as its idempotency key and the right `isLate`. A sequencing test uses a server stub whose
+  responses the test releases by hand. It proves that while one request is pending no other request is sent (at most
+  one in flight), and that when the next request arrives the previous decision has already been applied (for example,
+  the previous check-in is already gone from the device queue).
 - `mock-check-in-server.spec.ts`, `mock-device-check-in-database.spec.ts`, `check-in-recorder.spec.ts`: the mocks
   behave as described.
 - `replay.spec.ts`: the full replay matches the expected results table above.
