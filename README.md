@@ -20,7 +20,7 @@ UI. A mock server replays three scripted sync runs.
 
 ## Project layout
 
-- `src/main.ts`: entry point. It only wires program output to the console.
+- `src/main.ts`: entry point. It prints the lines the program builds with `console.log`, and holds no logic.
 - `src/app/`: the program itself. Specs sit next to the code they test (`name.ts` and `name.spec.ts`).
 
 Imports use the `src/*` and `app/*` shortcuts from `tsconfig.json`. esbuild and Vitest both resolve them, so the same
@@ -28,6 +28,17 @@ import works in the build and in the tests.
 
 ## Assumptions
 
-1. Output goes to the console. It is written with `process.stdout.write`, because the coding standards allow only
-   `console.warn` and `console.error`.
+1. Output goes to the console, written with `console.log`.
 2. The test asks for the program to run in `/scr/main.ts`. This is read as a typo for `src/main.ts`.
+
+## AI Tools Used
+
+- **Claude Code** (Anthropic), with the **Superpowers** plugin (pinned in `.claude/settings.json`), used for project
+  setup, planning, implementation, tests and pull request write-ups. The coding standards and workflow it follows are in
+  `CLAUDE.md` and `.claude/rules/`.
+
+## AI Suggestions Rejected or Corrected
+
+1. **Console output.** Claude wrote program output with `process.stdout.write` so it would not break the repo's
+   `no-console` rule. Russ removed that rule and had the output use `console.log` instead. The output-writer callback
+   that went with it was then dropped: the program now returns its output lines and `src/main.ts` prints them.
