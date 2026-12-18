@@ -98,6 +98,16 @@ describe('BackgroundSyncWorker', () => {
     expect(report.endReason).toBe(SyncEndReason.SignInRequired);
   });
 
+  it('stops on an unexpected status, keeps the check-in and leaves later responses unused', async () => {
+    const server: MockCheckInServer = new MockCheckInServer([418, 201]);
+    const harness: Harness = await buildHarness(server, [C1, C2]);
+    const report: SyncRunReport = await harness.worker.runSync();
+    expect(sentIds(report)).toEqual(['C1:418']);
+    expect(report.queueAfterRun).toEqual([C1, C2]);
+    expect(report.endReason).toBe(SyncEndReason.UnexpectedStatus);
+    expect(server.getExchanges()).toHaveLength(1);
+  });
+
   it('skips the run while sign-in is required', async () => {
     const harness: Harness = await buildHarness(new MockCheckInServer([201]), [C1]);
     await harness.sessionStore.markSignInRequired();
