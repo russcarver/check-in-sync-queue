@@ -26,10 +26,81 @@ UI. A mock server replays three scripted sync runs.
 Imports use the `src/*` and `app/*` shortcuts from `tsconfig.json`. esbuild and Vitest both resolve them, so the same
 import works in the build and in the tests.
 
+The code keeps three concerns apart. Each sits behind an interface, and each mock is named for the real part of the
+mobile app it stands in for:
+
+- `src/app/server/`: the remote check-in API. `CheckInServer`, mocked by `MockCheckInServer`, which replays the
+  scripted responses.
+- `src/app/device/`: storage on the device, most likely a local database. `CheckInQueue` (first in, first out), mocked
+  by `MockDeviceCheckInDatabase`, and `DeviceSessionStore` (the sign-in flag), mocked by `MockDeviceSessionStore`.
+- `src/app/background-sync/`: the background task that syncs outside the UI. `BackgroundSyncWorker`, which applies
+  the pure rules in `sync-rules.ts`.
+
+Supporting folders:
+
+- `src/app/ui/`: `CheckInRecorder`, what a screen would call to record a check-in. It only enqueues.
+  `BackgroundSyncWorker` is the only code that dequeues.
+- `src/app/shared/`: the check-in and request models, HTTP status codes and the clock.
+- `src/app/replay/`: the test's scripted data, the replay of the three runs, and the console report.
+
 ## Assumptions
 
 1. Output goes to the console, written with `console.log`.
 2. The test asks for the program to run in `/scr/main.ts`. This is read as a typo for `src/main.ts`.
+3. The queue persists across runs. A 201 or 409 removes a check-in for good. Each run has its own list of scripted
+   responses, used in order.
+4. "3 attempts in total" counts the first send: one send plus up to two retries. The count is per check-in and starts
+   over for each check-in and each run.
+5. After the third 500, the failing check-in stays at the head of the queue and check-ins already removed earlier in
+   that run stay removed. In Run 3, C4 was created by the server before C5 failed, so the queue ends as C5, C6.
+6. The queue is first in, first out, and check-ins are enqueued in the order they are created, so first in is also
+   oldest. The background process peeks at the head and dequeues only on 201 or 409, so a kept check-in stays first.
+7. Requests are strictly sequential: each response is handled (queue updated, sign-in flag set) before the next
+   request is built.
+8. All requests in one run are sent at the run's start time. The scripted times are UTC in the week of Monday
+   2026-12-14; any week gives the same result, and UTC avoids daylight-saving shifts.
+9. "More than 72 hours" is strict: exactly 72 hours is not late. In Run 2, C4 is 70.5 hours old (not late); in Run 3 it
+   is 72.5 hours old (late).
+10. The test's `late` flag is named `isLate` in code, because the coding standards require an `is` prefix on booleans.
+11. "Created" means the server answered 201. C3's 409 means the server already had it, so it is reported as "already
+    on server", not as created.
+12. While the app needs sign-in, the background sync does not run and sends nothing. Signing in again (before Run 3)
+    clears the flag.
+13. When a run's scripted responses run out, the mock server behaves as unreachable (the device is offline). The run
+    stops, the check-in is kept, and the unanswered attempt is not counted as a request. The scripted data never
+    reaches this case.
+14. A status code other than 201, 409, 500, 429 or 401 stops the run and keeps the check-in.
+15. The three concerns above stand for a REST API, an encrypted local database on the device, and an OS background
+    task. The UI side only adds check-ins.
+
+## Running on iOS and Android
+
+This would ship in an Angular/Ionic/Capacitor app. The interfaces above are where the real parts plug in.
+
+**Storing the queue securely.** `CheckInQueue` would be backed by an encrypted SQLite database, for example
+`@capawesome-team/capacitor-sqlite` with SQLCipher (AES-256). The database key is generated on first run and kept in the
+iOS Keychain and Android Keystore (for example with `@capawesome-team/capacitor-secure-preferences`), never in the app
+bundle, `localStorage` or plain preferences. The sign-in state and tokens go in the same secure store. Each check-in is
+written before the screen confirms it, so nothing is lost if the app is killed.
+
+**Syncing in the background within OS limits.** Neither OS lets an app sync whenever it likes:
+
+- iOS schedules background work through BGTaskScheduler (background fetch and processing). The OS decides when it
+  runs, and a run gets about 30 seconds.
+- Android runs it through WorkManager. Repeating work is at most every 15 minutes, battery optimizations can delay
+  it, and a network constraint keeps it from running offline.
+- Capacitor's Background Runner wraps both, but its JavaScript has no DOM and no access to the app's plugins, such as
+  the encrypted database. Its built-in key/value store is not encrypted. So either the background task is native code
+  that reads the encrypted database directly, or the background trigger only does a short sync through a
+  native-backed plugin.
+
+So the app would sync at every chance it gets, not on one schedule: when the app opens or returns to the foreground,
+when connectivity comes back, and in OS-scheduled background windows. Each run stays short. Because requests go one at a
+time and a check-in leaves the queue only after the server confirms it, the OS can stop a run at any point without
+losing data. The idempotency key (the check-in ID) makes the resend after an interrupted request safe: the server
+answers 409, and the check-in is removed. A 429 or 500 ends the run and the next scheduled window tries again, which
+works as natural backoff. A 401 pauses sync until the user signs in. The rules stay in the background service, not in a
+screen, because no UI is loaded when the OS wakes the app for a background run.
 
 ## AI Tools Used
 
@@ -42,3 +113,8 @@ import works in the build and in the tests.
 1. **Console output.** Claude wrote program output with `process.stdout.write` so it would not break the repo's
    `no-console` rule. Russ removed that rule and had the output use `console.log` instead. The output-writer callback
    that went with it was then dropped: the program now returns its output lines and `src/main.ts` prints them.
+2. **Queue storage.** Claude first modeled the device store as a list sorted by creation time with remove-by-ID. Russ
+   required a real first-in, first-out queue. The store is now `enqueue`, `peek` and `dequeue`.
+3. **Separation of concerns.** Claude proposed one sync service applying decisions to a queue store. Russ asked for
+   the server, the device storage and the background sync process to be modeled as three separate, named concerns,
+   with mocks named for what they stand in for.
