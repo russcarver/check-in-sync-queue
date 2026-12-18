@@ -7,6 +7,7 @@ import type { CheckInServer, ServerExchange } from 'src/app/server/check-in-serv
 import { ServerUnreachableError } from 'src/app/server/server-unreachable-error';
 import type { CheckIn, CheckInRequest } from 'src/app/shared/check-in.models';
 import type { Clock } from 'src/app/shared/clock.models';
+import { parseHttpStatus } from 'src/app/shared/http-status';
 
 /**
  * Stands in for the background task (iOS BGTaskScheduler, Android WorkManager) that syncs the device queue with the
@@ -87,7 +88,7 @@ export class BackgroundSyncWorker {
       }
       exchanges.push({ request, status });
 
-      const decision: SyncDecision = decideSyncAction(status, attemptNumber);
+      const decision: SyncDecision = decideSyncAction(parseHttpStatus(status), attemptNumber);
       await this.applyDecision(decision);
       if (decision.action !== SyncAction.Retry) {
         return decision.endReason;

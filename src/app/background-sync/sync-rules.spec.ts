@@ -1,6 +1,7 @@
 import { SyncAction, SyncEndReason } from 'src/app/background-sync/background-sync.enums';
 import type { SyncDecision } from 'src/app/background-sync/background-sync.models';
 import { decideSyncAction, isSentLate } from 'src/app/background-sync/sync-rules';
+import { parseHttpStatus } from 'src/app/shared/http-status';
 
 describe('decideSyncAction', () => {
   it.each<[number, number, SyncDecision]>([
@@ -15,7 +16,7 @@ describe('decideSyncAction', () => {
   ])(
     'maps status %i on attempt %i to the expected decision',
     (status: number, attempt: number, expected: SyncDecision) => {
-      expect(decideSyncAction(status, attempt)).toEqual(expected);
+      expect(decideSyncAction(parseHttpStatus(status), attempt)).toEqual(expected);
     }
   );
 });
