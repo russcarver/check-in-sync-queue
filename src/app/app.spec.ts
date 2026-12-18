@@ -1,5 +1,6 @@
 import { APP_TITLE } from 'src/app/app.constants';
 import { buildOutputLines } from 'src/app/app';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 describe('buildOutputLines', () => {
   let lines: string[];

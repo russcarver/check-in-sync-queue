@@ -1,5 +1,6 @@
 import { MockDeviceCheckInDatabase } from 'src/app/device/mock-device-check-in-database';
 import type { CheckIn } from 'src/app/shared/check-in.models';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('MockDeviceCheckInDatabase', () => {
   const checkInOne: CheckIn = { createdAt: new Date('2026-12-14T09:00:00Z'), id: 'C1' };

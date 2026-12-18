@@ -2,6 +2,7 @@ import { SyncAction, SyncEndReason } from 'src/app/background-sync/background-sy
 import type { SyncDecision } from 'src/app/background-sync/background-sync.models';
 import { decideSyncAction, isSentLate } from 'src/app/background-sync/sync-rules';
 import { parseHttpStatus } from 'src/app/shared/http-status';
+import { describe, expect, it } from 'vitest';
 
 describe('decideSyncAction', () => {
   it.each<[number, number, SyncDecision]>([

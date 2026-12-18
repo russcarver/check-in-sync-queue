@@ -1,6 +1,7 @@
 import { parseHttpStatus } from 'src/app/shared/http-status';
 import { HttpStatus } from 'src/app/shared/http-status.enums';
 import type { ParsedHttpStatus } from 'src/app/shared/http-status.models';
+import { describe, expect, it } from 'vitest';
 
 describe('parseHttpStatus', () => {
   it.each<[number, HttpStatus]>([

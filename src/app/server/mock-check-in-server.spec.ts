@@ -1,6 +1,7 @@
 import { MockCheckInServer } from 'src/app/server/mock-check-in-server';
 import { ServerUnreachableError } from 'src/app/server/server-unreachable-error';
 import type { CheckInRequest } from 'src/app/shared/check-in.models';
+import { describe, expect, it } from 'vitest';
 
 function buildRequest(checkInId: string): CheckInRequest {
   return { checkInId, createdAt: new Date('2026-12-14T09:00:00Z'), idempotencyKey: checkInId, isLate: false };

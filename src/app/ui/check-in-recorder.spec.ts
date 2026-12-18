@@ -1,6 +1,7 @@
 import { MockDeviceCheckInDatabase } from 'src/app/device/mock-device-check-in-database';
 import type { CheckIn } from 'src/app/shared/check-in.models';
 import { CheckInRecorder } from 'src/app/ui/check-in-recorder';
+import { describe, expect, it } from 'vitest';
 
 describe('CheckInRecorder', () => {
   it('adds check-ins to the end of the device queue', async () => {

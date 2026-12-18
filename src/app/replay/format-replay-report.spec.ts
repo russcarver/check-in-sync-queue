@@ -2,6 +2,7 @@ import { SyncEndReason } from 'src/app/background-sync/background-sync.enums';
 import { MAX_ATTEMPTS_PER_RUN } from 'src/app/background-sync/sync-rules.constants';
 import { formatReplayReport } from 'src/app/replay/format-replay-report';
 import type { ReplayResult } from 'src/app/replay/replay.models';
+import { describe, expect, it, vi } from 'vitest';
 
 // Use a limit other than 3, so the test proves the label is built from the constant rather than hard-coded.
 vi.mock('src/app/background-sync/sync-rules.constants', async (importOriginal: () => Promise<any>) => ({

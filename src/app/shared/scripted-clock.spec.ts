@@ -1,4 +1,5 @@
 import { ScriptedClock } from 'src/app/shared/scripted-clock';
+import { describe, expect, it } from 'vitest';
 
 describe('ScriptedClock', () => {
   const monday: Date = new Date('2026-12-14T12:00:00Z');

@@ -9,7 +9,6 @@ export default defineConfig({
     environment: 'node',
     // Turn the cache off so reruns always test current code.
     fsModuleCache: false,
-    globals: true,
     include: ['src/**/*.spec.ts']
   }
 });

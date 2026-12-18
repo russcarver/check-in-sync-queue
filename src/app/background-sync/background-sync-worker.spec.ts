@@ -7,6 +7,7 @@ import type { CheckInServer, ServerExchange } from 'src/app/server/check-in-serv
 import { MockCheckInServer } from 'src/app/server/mock-check-in-server';
 import type { CheckIn, CheckInRequest } from 'src/app/shared/check-in.models';
 import { ScriptedClock } from 'src/app/shared/scripted-clock';
+import { describe, expect, it, vi } from 'vitest';
 
 const C1: CheckIn = { createdAt: new Date('2026-12-14T09:00:00Z'), id: 'C1' };
 const C2: CheckIn = { createdAt: new Date('2026-12-14T09:20:00Z'), id: 'C2' };

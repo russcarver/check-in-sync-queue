@@ -1,4 +1,5 @@
 import { MockDeviceSessionStore } from 'src/app/device/mock-device-session-store';
+import { describe, expect, it } from 'vitest';
 
 describe('MockDeviceSessionStore', () => {
   it('starts signed in', async () => {
