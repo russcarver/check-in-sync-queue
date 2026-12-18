@@ -26,7 +26,7 @@ export async function replayScriptedRuns(runs: readonly ScriptedRun[]): Promise<
     for (const checkIn of run.checkInsAddedBefore) {
       await recorder.recordCheckIn(checkIn);
     }
-    if (run.isUserSignedInBefore) {
+    if (run.hasUserSignedInAgain) {
       await sessionStore.markSignedIn();
     }
     clock.setTime(run.startsAt);

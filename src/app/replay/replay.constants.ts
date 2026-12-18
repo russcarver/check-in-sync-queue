@@ -14,21 +14,21 @@ export const CHECK_INS: readonly CheckIn[] = [
 export const SCRIPTED_RUNS: readonly ScriptedRun[] = [
   {
     checkInsAddedBefore: CHECK_INS.slice(0, 4),
-    isUserSignedInBefore: false,
+    hasUserSignedInAgain: false,
     label: 'Run 1 - Mon 12:00',
     responses: [201, 500, 500, 201, 409, 429],
     startsAt: new Date('2026-12-14T12:00:00Z')
   },
   {
     checkInsAddedBefore: CHECK_INS.slice(4),
-    isUserSignedInBefore: false,
+    hasUserSignedInAgain: false,
     label: 'Run 2 - Thu 10:00 (C5, C6 added offline)',
     responses: [401],
     startsAt: new Date('2026-12-17T10:00:00Z')
   },
   {
     checkInsAddedBefore: [],
-    isUserSignedInBefore: true,
+    hasUserSignedInAgain: true,
     label: 'Run 3 - Thu 12:00 (user signed in again)',
     responses: [201, 500, 500, 500],
     startsAt: new Date('2026-12-17T12:00:00Z')

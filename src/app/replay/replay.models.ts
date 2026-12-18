@@ -6,7 +6,7 @@ import type { CheckIn } from 'src/app/shared/check-in.models';
  */
 export interface ScriptedRun {
   readonly checkInsAddedBefore: readonly CheckIn[];
-  readonly isUserSignedInBefore: boolean;
+  readonly hasUserSignedInAgain: boolean;
   readonly label: string;
   readonly responses: readonly number[];
   readonly startsAt: Date;
