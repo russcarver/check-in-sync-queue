@@ -85,11 +85,8 @@ getAverage(d)
   what you would check for needs no check.
 - Conditions must be real booleans. Do not use truthy or falsy checks on strings, numbers or nullable objects
   (`if (name)`, `if (!items)`), and do not use `!!` (`strict-boolean-expressions`). Compare explicitly
-  (`name !== undefined`, `items.length > 0`) or use the helpers in `src/app/shared/utils/existence-utils.ts`.
-    - Prefer a helper over an inline check, and import it instead of writing `if (x)`, `if (!x)` or `!!x`. The helpers
-      are `isDefined`, `isDefinedNotNull`, `isUndefined`, `isUndefinedOrNull`, `isEmpty`, `isUndefinedOrNullOrEmpty`
-      and `isDefinedNotNullNotEmpty`. Check the file for new ones before writing your own.
-    - `??` and `?.` are explicit null/undefined checks. Prefer them over a helper inside a ternary that picks a value.
+  (`name !== undefined`, `items.length > 0`).
+    - `??` and `?.` are explicit null/undefined checks. Prefer them inside a ternary that picks a value.
 - Use `const` unless the variable is reassigned (`prefer-const`). Never use `var` (`no-var`).
 - One variable declaration per line unless destructuring is clearer (`one-var`).
 - Use `camelCase` for variables, parameters, function names and object properties. Use `PascalCase` for class, type,
