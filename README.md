@@ -89,10 +89,25 @@ written before the screen confirms it, so nothing is lost if the app is killed.
   runs, and a run gets about 30 seconds.
 - Android runs it through WorkManager. Repeating work is at most every 15 minutes, battery optimizations can delay
   it, and a network constraint keeps it from running offline.
-- Capacitor's Background Runner wraps both, but its JavaScript has no DOM and no access to the app's plugins, such as
-  the encrypted database. Its built-in key/value store is not encrypted. So either the background task is native code
-  that reads the encrypted database directly, or the background trigger only does a short sync through a
-  native-backed plugin.
+- Capacitor's Background Runner wraps both, but it runs JavaScript in a separate, stripped-down engine, not in the
+  app's WebView. It has no DOM and cannot call app plugins such as the encrypted database, and its only storage is a
+  plain, unencrypted key/value store. Copying the queue there would leave check-ins unencrypted on the device.
+
+**Ways around the Background Runner limit:**
+
+1. **Native background job.** A Swift task on BGTaskScheduler and a Kotlin task on WorkManager each open the SQLCipher
+   database, read the key from Keychain / Keystore, and send the requests. Most robust, but the sync rules then exist
+   three times (TypeScript, Swift, Kotlin) and can drift apart.
+2. **Wake the app's WebView instead.** A background fetch plugin (for example Transistorsoft's) wakes the app and runs
+   the normal JavaScript in the main WebView, where `BackgroundSyncWorker` and the database plugin work unchanged, so
+   the rules stay in one place. iOS decides when it runs, sometimes rarely.
+3. **Server-triggered sync.** A silent push notification wakes the app to sync. Needs push set up, and iOS limits how
+   often silent pushes are delivered.
+4. **Sync opportunistically.** Sync on launch, on resume and when the network comes back, with no true background sync.
+   Simplest and reliable while the app is open, but check-ins wait until the user opens the app.
+
+Recommended: 4 as the baseline with 2 on top, which keeps one TypeScript copy of the rules. Move to 1 only if check-ins
+must reach the server without the user opening the app. The choice depends on how soon the server needs a check-in.
 
 So the app would sync at every chance it gets, not on one schedule: when the app opens or returns to the foreground,
 when connectivity comes back, and in OS-scheduled background windows. Each run stays short. Because requests go one at a
@@ -114,7 +129,9 @@ None of the platform facts above have been checked on a device. They come from:
   (read 2026-12-18): SQLCipher (AES-256) through `@capawesome-team/capacitor-sqlite`, with the key in Keychain /
   Keystore through `@capawesome-team/capacitor-secure-preferences`. Only part of this page was read verbatim.
 - Not checked against a source: that Android's side runs on WorkManager (the Capacitor page does not name it), the
-  WorkManager network constraint and backoff, and whether the Capawesome plugins need a paid subscription.
+  WorkManager network constraint and backoff, whether the Capawesome plugins need a paid subscription, whether a
+  WebView-waking background fetch plugin (option 2) keeps access to other plugins such as the encrypted database, and
+  how often iOS actually delivers silent pushes (option 3).
 
 Riskiest if wrong, most important first:
 
