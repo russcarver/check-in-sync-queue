@@ -98,9 +98,9 @@ So the app would sync at every chance it gets, not on one schedule: when the app
 when connectivity comes back, and in OS-scheduled background windows. Each run stays short. Because requests go one at a
 time and a check-in leaves the queue only after the server confirms it, the OS can stop a run at any point without
 losing data. The idempotency key (the check-in ID) makes the resend after an interrupted request safe: the server
-answers 409, and the check-in is removed. A 429 or 500 ends the run and the next scheduled window tries again, which
-works as natural backoff. A 401 pauses sync until the user signs in. The rules stay in the background service, not in a
-screen, because no UI is loaded when the OS wakes the app for a background run.
+answers 409, and the check-in is removed. A 429, or a third 500 in a row, ends the run and the next scheduled window
+tries again, which works as natural backoff. A 401 pauses sync until the user signs in. The rules stay in the background
+service, not in a screen, because no UI is loaded when the OS wakes the app for a background run.
 
 ## AI Tools Used
 

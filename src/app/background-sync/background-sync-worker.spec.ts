@@ -74,6 +74,13 @@ describe('BackgroundSyncWorker', () => {
     expect(report.endReason).toBe(SyncEndReason.RetriesExhausted);
   });
 
+  it('starts the attempt count over for each check-in in a run', async () => {
+    const harness: Harness = await buildHarness(new MockCheckInServer([500, 500, 201, 500, 500, 201]), [C1, C2]);
+    const report: SyncRunReport = await harness.worker.runSync();
+    expect(sentIds(report)).toEqual(['C1:500', 'C1:500', 'C1:201', 'C2:500', 'C2:500', 'C2:201']);
+    expect(report.queueAfterRun).toEqual([]);
+  });
+
   it('stops on 429 and keeps the check-in', async () => {
     const harness: Harness = await buildHarness(new MockCheckInServer([429, 201]), [C1, C2]);
     const report: SyncRunReport = await harness.worker.runSync();
