@@ -20,7 +20,7 @@ UI. A mock server replays three scripted sync runs.
 
 ## Project layout
 
-- `src/main.ts`: entry point. It only wires program output to the console.
+- `src/main.ts`: entry point. It prints the lines the program builds with `console.log`, and holds no logic.
 - `src/app/`: the program itself. Specs sit next to the code they test (`name.ts` and `name.spec.ts`).
 
 Imports use the `src/*` and `app/*` shortcuts from `tsconfig.json`. esbuild and Vitest both resolve them, so the same
@@ -40,4 +40,5 @@ import works in the build and in the tests.
 ## AI Suggestions Rejected or Corrected
 
 1. **Console output.** Claude wrote program output with `process.stdout.write` so it would not break the repo's
-   `no-console` rule. Russ removed that rule and had the output use `console.log` instead.
+   `no-console` rule. Russ removed that rule and had the output use `console.log` instead. The output-writer callback
+   that went with it was then dropped: the program now returns its output lines and `src/main.ts` prints them.
