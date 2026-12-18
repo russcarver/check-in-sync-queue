@@ -43,6 +43,287 @@ Supporting folders:
 - `src/app/shared/`: the check-in and request models, HTTP status codes and the clock.
 - `src/app/replay/`: the test's scripted data, the replay of the three runs, and the console report.
 
+## Architecture
+
+The program is a TypeScript module with no UI. It models the three parts of the mobile app that matter for sync, and
+the rules sit in one pure function. Everything below is in `src/app/`.
+
+### Components
+
+Each concern sits behind an interface. The mocks are named for the real part they stand in for, so the same
+`BackgroundSyncWorker` would run in the app with real implementations plugged in.
+
+```mermaid
+flowchart LR
+  subgraph UI["UI side (screens)"]
+    Recorder["CheckInRecorder<br/>enqueue only"]
+  end
+
+  subgraph Device["Device storage"]
+    Queue[("CheckInQueue (FIFO)<br/>MockDeviceCheckInDatabase")]
+    Session[("DeviceSessionStore<br/>MockDeviceSessionStore")]
+  end
+
+  subgraph Background["Background sync process"]
+    Worker["BackgroundSyncWorker<br/>only code that dequeues"]
+    Rules["sync-rules.ts<br/>decideSyncAction / isSentLate (pure)"]
+    Parser["parseHttpStatus"]
+  end
+
+  subgraph Remote["Server"]
+    Server["CheckInServer<br/>MockCheckInServer (scripted)"]
+  end
+
+  Clock["Clock<br/>ScriptedClock"]
+
+  Recorder -->|enqueue| Queue
+  Worker -->|peek / dequeue / toArray| Queue
+  Worker -->|isSignInRequired / markSignInRequired| Session
+  Worker -->|now| Clock
+  Worker -->|sendCheckIn, one at a time| Server
+  Worker -->|raw status code| Parser
+  Parser -->|ParsedHttpStatus| Rules
+  Rules -->|SyncDecision| Worker
+```
+
+| Concern         | Interface            | Mock in this repo           | In the real app                              |
+| --------------- | -------------------- | --------------------------- | -------------------------------------------- |
+| Server          | `CheckInServer`      | `MockCheckInServer`         | REST API called over HTTPS                   |
+| Device queue    | `CheckInQueue`       | `MockDeviceCheckInDatabase` | Encrypted SQLite table                       |
+| Device session  | `DeviceSessionStore` | `MockDeviceSessionStore`    | Keychain / Keystore-backed secure storage    |
+| Background sync | (class)              | `BackgroundSyncWorker`      | Same class, started by an OS background task |
+| UI side         | (class)              | `CheckInRecorder`           | The service a check-in screen calls          |
+| Time            | `Clock`              | `ScriptedClock`             | The system clock                             |
+
+### Types
+
+```mermaid
+classDiagram
+  class CheckIn {
+    +Date createdAt
+    +string id
+  }
+  class CheckInRequest {
+    +string checkInId
+    +Date createdAt
+    +string idempotencyKey
+    +boolean isLate
+  }
+  class CheckInQueue {
+    <<interface>>
+    +dequeue() Promise~CheckIn~
+    +enqueue(checkIn) Promise~void~
+    +peek() Promise~CheckIn~
+    +size() Promise~number~
+    +toArray() Promise~CheckIn[]~
+  }
+  class DeviceSessionStore {
+    <<interface>>
+    +isSignInRequired() Promise~boolean~
+    +markSignedIn() Promise~void~
+    +markSignInRequired() Promise~void~
+  }
+  class CheckInServer {
+    <<interface>>
+    +sendCheckIn(request) Promise~number~
+  }
+  class Clock {
+    <<interface>>
+    +now() Date
+  }
+  class BackgroundSyncWorker {
+    +runSync() Promise~SyncRunReport~
+  }
+  class SyncRunReport {
+    +SyncEndReason endReason
+    +ServerExchange[] exchanges
+    +CheckIn[] queueAfterRun
+  }
+  class ServerExchange {
+    +CheckInRequest request
+    +number status
+  }
+
+  CheckInQueue <|.. MockDeviceCheckInDatabase
+  DeviceSessionStore <|.. MockDeviceSessionStore
+  CheckInServer <|.. MockCheckInServer
+  Clock <|.. ScriptedClock
+  BackgroundSyncWorker --> CheckInQueue
+  BackgroundSyncWorker --> DeviceSessionStore
+  BackgroundSyncWorker --> CheckInServer
+  BackgroundSyncWorker --> Clock
+  BackgroundSyncWorker ..> SyncRunReport : returns
+  SyncRunReport *-- ServerExchange
+  ServerExchange *-- CheckInRequest
+  CheckInQueue o-- CheckIn
+```
+
+`decideSyncAction` takes a `ParsedHttpStatus`: either `{ isKnown: true, status: HttpStatus }` or
+`{ isKnown: false, status: number }`. It returns a `SyncDecision` with one of four `SyncAction` values and, for a stop,
+a `SyncEndReason`.
+
+### Sync rules
+
+The rules map each response to an action. The attempt count is per check-in and per run.
+
+| Response              | Action                                    | End reason          |
+| --------------------- | ----------------------------------------- | ------------------- |
+| 201 or 409            | Remove from the queue, continue           |                     |
+| 500, attempt 1 or 2   | Retry the same check-in at once           |                     |
+| 500, attempt 3        | Stop, keep the check-in                   | `RetriesExhausted`  |
+| 429                   | Stop, keep the check-in                   | `RateLimited`       |
+| 401                   | Stop, keep the check-in, require sign-in  | `SignInRequired`    |
+| Any other code        | Stop, keep the check-in                   | `UnexpectedStatus`  |
+| No response (offline) | Stop, keep the check-in                   | `ServerUnreachable` |
+
+A check-in sent more than 72 hours after it was created is sent with `isLate: true`.
+
+### One sync run
+
+`BackgroundSyncWorker.runSync()` works through the queue one check-in at a time:
+
+```mermaid
+stateDiagram-v2
+  [*] --> CheckSignIn
+  CheckSignIn --> [*]: sign-in required (skipped)
+  CheckSignIn --> Peek: signed in
+  Peek --> [*]: queue empty
+  Peek --> Send: head check-in
+  Send --> [*]: no response (unreachable)
+  Send --> Decide: status code
+  Decide --> Peek: 201 / 409, dequeue
+  Decide --> Send: 500 and attempt < 3
+  Decide --> [*]: 500 on attempt 3, 429 or unknown (keep)
+  Decide --> [*]: 401 (keep, mark sign-in required)
+```
+
+### Ladder diagrams
+
+**Recording a check-in.** The UI only adds to the device queue. It never talks to the server.
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Recorder as CheckInRecorder
+  participant Queue as CheckInQueue (device DB)
+  User->>Recorder: record check-in (C5, Thu 09:10)
+  Recorder->>Queue: enqueue(C5)
+  Queue-->>Recorder: stored
+  Note over Queue: C5 waits until a sync run sends it
+```
+
+**Run 1, Mon 12:00.** Each request waits for its response, and the decision is applied before the next request.
+
+```mermaid
+sequenceDiagram
+  participant Worker as BackgroundSyncWorker
+  participant Session as DeviceSessionStore
+  participant Queue as CheckInQueue
+  participant Rules as sync-rules
+  participant Server as CheckInServer
+
+  Worker->>Session: isSignInRequired()
+  Session-->>Worker: false
+  Worker->>Queue: peek()
+  Queue-->>Worker: C1
+  Worker->>Server: sendCheckIn(C1, key C1, late=false)
+  Server-->>Worker: 201
+  Worker->>Rules: decideSyncAction(201, attempt 1)
+  Rules-->>Worker: RemoveAndContinue
+  Worker->>Queue: dequeue() removes C1
+  Worker->>Queue: peek()
+  Queue-->>Worker: C2
+  Worker->>Server: sendCheckIn(C2)
+  Server-->>Worker: 500
+  Worker->>Rules: decideSyncAction(500, attempt 1)
+  Rules-->>Worker: Retry
+  Worker->>Server: sendCheckIn(C2)
+  Server-->>Worker: 500
+  Worker->>Rules: decideSyncAction(500, attempt 2)
+  Rules-->>Worker: Retry
+  Worker->>Server: sendCheckIn(C2)
+  Server-->>Worker: 201
+  Worker->>Rules: decideSyncAction(201, attempt 3)
+  Rules-->>Worker: RemoveAndContinue
+  Worker->>Queue: dequeue() removes C2
+  Worker->>Server: sendCheckIn(C3)
+  Server-->>Worker: 409 (already on server)
+  Worker->>Queue: dequeue() removes C3
+  Worker->>Server: sendCheckIn(C4)
+  Server-->>Worker: 429
+  Worker->>Rules: decideSyncAction(429, attempt 1)
+  Rules-->>Worker: Stop (RateLimited)
+  Worker->>Queue: toArray()
+  Queue-->>Worker: [C4]
+  Note over Worker,Queue: Run ends. C4 stays at the head.
+```
+
+**Runs 2 and 3, Thursday.** A 401 pauses sync until the user signs in again. In Run 3, C4 is 72.5 hours old, so it is
+sent late.
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Worker as BackgroundSyncWorker
+  participant Session as DeviceSessionStore
+  participant Queue as CheckInQueue
+  participant Server as CheckInServer
+
+  Note over Queue: Queue holds C4, C5, C6
+  Note over Worker: Run 2, Thu 10:00
+  Worker->>Server: sendCheckIn(C4, late=false, 70.5 h old)
+  Server-->>Worker: 401
+  Worker->>Session: markSignInRequired()
+  Note over Worker,Queue: Run ends. Queue unchanged: C4, C5, C6
+
+  User->>Session: signs in again (markSignedIn)
+
+  Note over Worker: Run 3, Thu 12:00
+  Worker->>Session: isSignInRequired()
+  Session-->>Worker: false
+  Worker->>Server: sendCheckIn(C4, late=true, 72.5 h old)
+  Server-->>Worker: 201
+  Worker->>Queue: dequeue() removes C4
+  loop attempts 1 to 3
+    Worker->>Server: sendCheckIn(C5)
+    Server-->>Worker: 500
+  end
+  Note over Worker,Queue: Third 500 stops the run. Queue: C5, C6
+```
+
+### Replay and output
+
+`src/main.ts` calls `buildOutputLines()`, which replays the test's three scripted runs and formats the result. The
+device database and session store carry over between runs. Each run gets a fresh `MockCheckInServer` loaded with that
+run's responses.
+
+```mermaid
+sequenceDiagram
+  participant Main as main.ts
+  participant App as buildOutputLines
+  participant Replay as replayScriptedRuns
+  participant Recorder as CheckInRecorder
+  participant Worker as BackgroundSyncWorker
+  participant Format as formatReplayReport
+
+  Main->>App: await buildOutputLines()
+  App->>Replay: replayScriptedRuns(SCRIPTED_RUNS)
+  loop each scripted run
+    Replay->>Recorder: recordCheckIn(new check-ins)
+    Replay->>Replay: sign in if scripted, set clock, new MockCheckInServer
+    Replay->>Worker: runSync()
+    Worker-->>Replay: SyncRunReport
+  end
+  Replay-->>App: ReplayResult (runs + final state)
+  App->>Format: formatReplayReport(result)
+  Format-->>App: lines
+  App-->>Main: lines
+  Main->>Main: console.log each line
+```
+
+The final state lists the check-ins the server created (from the mock servers' 201s), the ones already on the server
+(409s), the ones sent late, and the total number of requests.
+
 ## Assumptions
 
 1. Output goes to the console, written with `console.log`.
