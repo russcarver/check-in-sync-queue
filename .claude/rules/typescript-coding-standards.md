@@ -23,15 +23,14 @@ paths:
 * Do not use `any`, `{}`, `Function`, `object`, `Object`, or wrapper types such as `Number`, `String` or `Boolean`.
   `any` is allowed in spec files only.
 * Avoid using `unknown` unless absolutely necessary. A catch variable may be `unknown` (`catch (error: unknown)`).
-* Do not use type assertions (`value as Type`, `<Type>value`, `as const`) or non-null assertions (`value!`) (ESLint
-  `@typescript-eslint/consistent-type-assertions` set to `never`, and `no-non-null-assertion`). Narrow unknown data
-  with a type guard (`isFoo(value: unknown): value is Foo`) that checks the shape you rely on.
+* Do not use type assertions (`value as Type`, `<Type>value`, `as const`) or non-null assertions (`value!`). Narrow 
+  unknown data with a type guard (`isFoo(value: unknown): value is Foo`) that checks the shape you rely on.
 * Interface properties should be optional instead of having a union with `undefined`.
 * Prefer interfaces over classes and type aliases for models and API results (`consistent-type-definitions`).
 * All data from API endpoints must be in a parseable format (preferably JSON) and stored in a corresponding
   interface. Property names are camelCase, do not start with a number, and contain only letters and numbers.
 * Interfaces, types and models go in `*.models.ts` files. Enums go in `*.enums.ts` files. Constants go in
-  `*.constants.ts` files. These suffixes are ignored by ESLint.
+  `*.constants.ts` files.
 
 ### Good Example - Proper typing
 
@@ -101,11 +100,9 @@ getAverage(d)
   `member-ordering`). Sort imports by package name (Prettier `organize-imports` plugin).
 - Import anything that is only used as a type with `import type { X }` or an inline `type` modifier
   (`import { Component, type OnInit } from '@angular/core'`). `tsconfig.json` sets `verbatimModuleSyntax`, so a plain
-  import of an interface, type alias or other type-only export fails the build with `TS1484`. This applies to Angular
-  interfaces such as `OnInit` and `WritableSignal`, Ionic lifecycle interfaces such as `ViewWillEnter`, and your own
-  models. No ESLint rule enforces it, so the compiler is the only check.
+  import of an interface, type alias or other type-only export fails the build with `TS1484`. This applies to your own
+  models. The compiler is the only check.
 - Use `readonly` for class fields, interface properties and injected dependencies that never change (`prefer-readonly`).
-  View model interface properties are the exception (see `angular-coding-standards.md`).
 - Prefer `async`/`await` over promise chains (`promise/prefer-await-to-then`). Handle promises (`no-floating-promises`,
   `no-misused-promises`).
 - No empty `catch` blocks; handle or rethrow. Wrap code that can throw an error that needs handling in `try`/`catch`.
@@ -117,7 +114,7 @@ getAverage(d)
   `public`; `explicit-member-accessibility`). Use `private` or `protected` when a member is not used outside its class.
   Class variables and methods are `private` unless the template or another component uses them.
 - Constructor parameters must be `private` unless used in the template. Keep constructors nearly empty because
-  constructor code is not unit-testable. Prefer `inject()` (see `angular-coding-standards.md`).
+  constructor code is not unit-testable.
 - Prefer a Type, Enum or Interface for function parameters that are not primitives.
 - Keep functions to 100 lines or less (`max-lines-per-function`) and a cyclomatic complexity of 10 or less
   (`complexity`). Break logical chunks out into new methods or functions.
@@ -127,9 +124,7 @@ getAverage(d)
 - `setTimeout` must use the minimum delay (start by testing 50ms) and have a comment explaining why it is needed.
   Avoid it wherever possible.
 - Add a JSDoc comment to any new or modified public methods/functions describing their purpose. Include `@param` and
-  `@returns` tags for each parameter and return value, with their types (`jsdoc/require-jsdoc`, public only).
-  Angular and Ionic lifecycle methods (`ngOnInit`, `ionViewWillEnter` and the rest) do not get JSDoc (see
-  `logging-standards.md`).
+  `@returns` tags for each parameter and return value, with their types.
 - Use `//` comments that start with a capital letter followed by a space (`capitalized-comments`, `spaced-comment`).
   Multi-line comments use the starred-block style.
 - Add a blank line above any top-level methods/functions inside classes, above the JSDoc comment if there is one.
