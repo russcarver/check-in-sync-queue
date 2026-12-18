@@ -1,0 +1,26 @@
+# Specifies intentionally untracked files to ignore when using Git
+# http://git-scm.com/docs/gitignore
+
+*~
+.tmp
+*.tmp
+*.tmp.*
+
+# Compiled output
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+/node_modules
+npm-debug.log
+
+# IDEs and editors
+.idea/
+
+# Miscellaneous
+/typings
+
+# Superpowers brainstorming mockups
+/.superpowers/

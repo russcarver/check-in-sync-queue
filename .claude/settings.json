@@ -1,0 +1,44 @@
+{
+  "enabledPlugins": {
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/verify.sh",
+            "timeout": 600,
+            "statusMessage": "Running lint, unit tests and build..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/prettier.sh",
+            "timeout": 30,
+            "statusMessage": "Running Prettier..."
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reload-changed-files.sh",
+            "timeout": 30,
+            "statusMessage": "Reloading changed files..."
+          }
+        ]
+      }
+    ]
+  }
+}
