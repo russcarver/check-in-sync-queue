@@ -1,6 +1,13 @@
 import { SyncEndReason } from 'src/app/background-sync/background-sync.enums';
+import { MAX_ATTEMPTS_PER_RUN } from 'src/app/background-sync/sync-rules.constants';
 import { formatReplayReport } from 'src/app/replay/format-replay-report';
 import type { ReplayResult } from 'src/app/replay/replay.models';
+
+// Use a limit other than 3, so the test proves the label is built from the constant rather than hard-coded.
+vi.mock('src/app/background-sync/sync-rules.constants', async (importOriginal: () => Promise<any>) => ({
+  ...(await importOriginal()),
+  MAX_ATTEMPTS_PER_RUN: 5
+}));
 
 describe('formatReplayReport', () => {
   it('prints each run and the final state', () => {
@@ -32,5 +39,17 @@ describe('formatReplayReport', () => {
       '  Sent late: none',
       '  Total requests: 1'
     ]);
+  });
+
+  it('builds the retries-exhausted line from MAX_ATTEMPTS_PER_RUN', () => {
+    const result: ReplayResult = {
+      finalState: { alreadyOnServerCheckInIds: [], createdCheckInIds: [], lateCheckInIds: [], totalRequests: 0 },
+      runs: [{ label: 'Run', report: { endReason: SyncEndReason.RetriesExhausted, exchanges: [], queueAfterRun: [] } }]
+    };
+
+    expect(MAX_ATTEMPTS_PER_RUN).toBe(5);
+    expect(formatReplayReport(result)).toContain(
+      `  Ended: ${MAX_ATTEMPTS_PER_RUN} attempts failed with 500, check-in kept`
+    );
   });
 });

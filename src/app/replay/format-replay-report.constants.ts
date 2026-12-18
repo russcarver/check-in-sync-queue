@@ -1,10 +1,11 @@
 import { SyncEndReason } from 'src/app/background-sync/background-sync.enums';
+import { MAX_ATTEMPTS_PER_RUN } from 'src/app/background-sync/sync-rules.constants';
 import { HttpStatus } from 'src/app/shared/http-status.enums';
 
 export const END_REASON_LABELS: Readonly<Record<SyncEndReason, string>> = {
   [SyncEndReason.QueueEmpty]: 'queue empty',
   [SyncEndReason.RateLimited]: 'rate limited (429), check-in kept',
-  [SyncEndReason.RetriesExhausted]: '3 attempts failed with 500, check-in kept',
+  [SyncEndReason.RetriesExhausted]: `${MAX_ATTEMPTS_PER_RUN} attempts failed with 500, check-in kept`,
   [SyncEndReason.ServerUnreachable]: 'server unreachable (no responses left), check-in kept',
   [SyncEndReason.SignInRequired]: 'sign-in required (401), check-in kept, app now needs sign-in',
   [SyncEndReason.SkippedSignInRequired]: 'skipped, app needs sign-in',
