@@ -50,7 +50,8 @@ for each rule, and a README section on secure queue storage on iOS and Android a
 
 ## Rules as settled with Russ
 
-1. Send queued check-ins oldest first (by creation time), one per request. Each request carries the check-in ID as its
+1. Send queued check-ins oldest first, one per request. The queue is first in, first out, and check-ins are enqueued
+   in the order they are created, so the head of the queue is always the oldest. Each request carries the check-in ID as its
    idempotency key.
 2. 201 or 409: remove the check-in from the queue and continue with the next one.
 3. 500: retry the same check-in at once. "3 attempts in total" counts the first send, so it is one send plus up to two
@@ -79,6 +80,8 @@ Each of these is a call Claude proposed and Russ did not object to, or one marke
   background process stops the run and keeps the check-in. That unanswered attempt is not counted as a request.
 - A status code outside the five in the rules stops the run and keeps the check-in. This is the safe choice for a real
   server; the scripted data never hits it.
+- Check-ins are enqueued in the order they are created (the device clock only moves forward), so first in, first out
+  is the same as oldest first.
 - The three concerns above, and their mock names, stand for parts of the real app: a REST API, a local database on the
   device, and a background task (iOS BGTaskScheduler, Android WorkManager, or a Capacitor background runner).
 
@@ -128,8 +131,11 @@ real HTTP and a real database would be.
 
 ### 2. Device storage (`src/app/device/`)
 
-- `CheckInQueueStore` interface: `add(checkIn)`, `getOldest(): Promise<CheckIn | undefined>`, `remove(id)`,
-  `getAll(): Promise<CheckIn[]>`. Oldest means earliest `createdAt`, ties broken by ID.
+- `CheckInQueue` interface, a first-in, first-out queue (Russ's requirement): `enqueue(checkIn)`,
+  `peek(): Promise<CheckIn | undefined>`, `dequeue(): Promise<CheckIn | undefined>`, `toArray(): Promise<CheckIn[]>`
+  (for reporting) and `size()`. The worker peeks at the head, sends it, and dequeues only on 201 or 409. A check-in
+  that is kept (500 after three attempts, 429, 401, unreachable) is never taken off, so it stays at the head rather
+  than moving to the back.
 - `MockDeviceCheckInDatabase` implements it in memory. In the app this would be an encrypted local database.
 - `DeviceSessionStore` interface: `isSignInRequired()`, `markSignInRequired()`, `markSignedIn()`. Mocked by
   `MockDeviceSessionStore`. It is kept apart from the queue because sign-in state is not queue data.
@@ -141,7 +147,7 @@ real HTTP and a real database would be.
     retry; stop and keep; stop, keep and require sign-in. Unknown status: stop and keep.
   - `isSentLate(createdAt, sentAt): boolean`, true when more than 72 hours have passed.
   - `MAX_ATTEMPTS_PER_RUN = 3` and `LATE_AFTER_HOURS = 72` in `sync-rules.constants.ts`.
-- `BackgroundSyncWorker`, built with the queue store, session store, server and clock. `runSync()` performs one run:
+- `BackgroundSyncWorker`, built with the check-in queue, session store, server and clock. `runSync()` performs one run:
   if sign-in is required it returns a skipped report; otherwise it loops: take the oldest check-in, build its request
   (with `isLate` from the clock), send it, ask `decideSyncAction`, and apply the decision to the queue and session
   store. A `ServerUnreachableError` stops the run and keeps the check-in. It returns a `SyncRunReport`: the requests
@@ -153,7 +159,7 @@ real HTTP and a real database would be.
 
 ### UI side (`src/app/ui/`)
 
-- `CheckInRecorder`: what a screen would call to create a check-in. It only adds to the queue store. It never removes.
+- `CheckInRecorder`: what a screen would call to create a check-in. It only enqueues. It never dequeues.
 
 ### Replay and output (`src/app/replay/`)
 
@@ -210,5 +216,6 @@ One or more tests per rule, written test-first:
 - The assumptions above, and the three-concern split with what each mock stands for.
 - The section the test asks for: how the queue would be stored securely on iOS and Android, and how sync would run in
   the background within OS limits.
-- Add to "AI Suggestions Rejected or Corrected": Claude proposed one sync service applying decisions to a queue store;
+- Add to "AI Suggestions Rejected or Corrected": Claude proposed a store sorted by creation time with remove-by-ID;
+  Russ required a real first-in, first-out queue. Also: Claude proposed one sync service applying decisions to a queue store;
   Russ asked for the server, device storage and background process to be modeled as three named concerns.
