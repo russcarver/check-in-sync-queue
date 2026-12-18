@@ -30,3 +30,14 @@ import works in the build and in the tests.
 
 1. Output goes to the console, written with `console.log`.
 2. The test asks for the program to run in `/scr/main.ts`. This is read as a typo for `src/main.ts`.
+
+## AI Tools Used
+
+- **Claude Code** (Anthropic), with the **Superpowers** plugin (pinned in `.claude/settings.json`), used for project
+  setup, planning, implementation, tests and pull request write-ups. The coding standards and workflow it follows are in
+  `CLAUDE.md` and `.claude/rules/`.
+
+## AI Suggestions Rejected or Corrected
+
+1. **Console output.** Claude wrote program output with `process.stdout.write` so it would not break the repo's
+   `no-console` rule. Russ removed that rule and had the output use `console.log` instead.
