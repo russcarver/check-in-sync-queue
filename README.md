@@ -102,6 +102,33 @@ answers 409, and the check-in is removed. A 429, or a third 500 in a row, ends t
 tries again, which works as natural backoff. A 401 pauses sync until the user signs in. The rules stay in the background
 service, not in a screen, because no UI is loaded when the OS wakes the app for a background run.
 
+### Sources and open questions
+
+None of the platform facts above have been checked on a device. They come from:
+
+- [Capacitor Background Runner docs](https://capacitorjs.com/docs/apis/background-runner) (read 2026-12-18): about 30
+  seconds per run on iOS, with the OS choosing when; up to 10 minutes on Android (30 seconds recommended); repeating
+  work at most every 15 minutes on Android; runner JavaScript has no DOM and no access to app plugins; its key/value
+  store is plain UserDefaults / SharedPreferences.
+- [Capawesome: encrypting a Capacitor SQLite database](https://capawesome.io/blog/encrypting-capacitor-sqlite-database/)
+  (read 2026-12-18): SQLCipher (AES-256) through `@capawesome-team/capacitor-sqlite`, with the key in Keychain /
+  Keystore through `@capawesome-team/capacitor-secure-preferences`. Only part of this page was read verbatim.
+- Not checked against a source: that Android's side runs on WorkManager (the Capacitor page does not name it), the
+  WorkManager network constraint and backoff, and whether the Capawesome plugins need a paid subscription.
+
+Riskiest if wrong, most important first:
+
+1. **The background runner cannot reach the encrypted database.** This drives the design: it is why sync would need
+   native code or a native-backed plugin. If it is wrong the design gets simpler; if it is right and missed, background
+   sync fails silently.
+2. **The roughly 30-second iOS window.** It caps how many check-ins one background run can send.
+3. **Plugin licensing.** If the encryption plugins are paid, the storage choice may change.
+
+Checking them on a device would take about half a day: build a small Capacitor app for iOS and Android, trigger a
+background run by hand (Xcode's BGTaskScheduler simulate-launch debugger command on iOS, `adb shell cmd jobscheduler
+run` on Android), time the run and try the SQLite plugin from inside it, then copy the database file off the device and
+confirm it will not open without the key.
+
 ## AI Tools Used
 
 - **Claude Code** (Anthropic), with the **Superpowers** plugin (pinned in `.claude/settings.json`), used for project
