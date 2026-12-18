@@ -28,6 +28,5 @@ import works in the build and in the tests.
 
 ## Assumptions
 
-1. Output goes to the console. It is written with `process.stdout.write`, because the coding standards allow only
-   `console.warn` and `console.error`.
+1. Output goes to the console, written with `console.log`.
 2. The test asks for the program to run in `/scr/main.ts`. This is read as a typo for `src/main.ts`.

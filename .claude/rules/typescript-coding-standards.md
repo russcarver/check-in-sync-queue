@@ -120,7 +120,6 @@ getAverage(d)
   (`complexity`). Break logical chunks out into new methods or functions.
 - Do not use magic numbers (`no-magic-numbers` ignores -1, 0, 1, 2, array indexes and enum values).
 - Static values must come from `*.constants.ts`, `*.enums.ts`, or `*.models.ts` files (no hardcoded magic values).
-- Do not use `console.log` or other console functions except `console.warn` and `console.error` (`no-console`).
 - `setTimeout` must use the minimum delay (start by testing 50ms) and have a comment explaining why it is needed.
   Avoid it wherever possible.
 - Add a JSDoc comment to any new or modified public methods/functions describing their purpose. Include `@param` and

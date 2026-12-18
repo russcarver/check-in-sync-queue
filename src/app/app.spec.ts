@@ -9,6 +9,6 @@ describe('runApp', () => {
       lines.push(text);
     });
 
-    expect(lines).toEqual([`${APP_TITLE}\n`]);
+    expect(lines).toEqual([APP_TITLE]);
   });
 });
